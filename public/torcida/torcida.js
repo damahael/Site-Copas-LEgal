@@ -50,8 +50,8 @@ function perfil(lado){
  if(Math.random()<.15){const p=um(P[lado]);if(!usados.has(p)){usados.add(p);return p.split('|');}}
  const nome=um(N), sobre=um(S), base=(nome+um(['','_',sobre.slice(0,3),'.'+sobre])).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
  return [um([nome+' '+sobre,nome,nome+' '+um(['⚽','🔥','👀','🐐',''])]).trim(), base+um([APELIDO[lado][sorte(APELIDO[lado].length)],String(sorte(99)),''])];}
-function tweet(lado,texto,minutos){
- const [nome,user]=perfil(lado), t=el('article','tw-post'), av=el('span','tw-av',nome[0]), corpo=el('div');
+function tweet(lado,texto,minutos,autor){
+ const [nome,user]=autor||perfil(lado), t=el('article','tw-post'), av=el('span','tw-av',nome[0]), corpo=el('div');
  av.style.background=um(cores);
  const cab=el('div','tw-cab');cab.append(el('b',null,nome),el('span',null,' @'+user+' · '+(minutos<60?minutos+' min':(minutos/60|0)+' h')));
  corpo.append(cab,el('p',null,texto));t.append(av,corpo);return [t,corpo];}
@@ -64,7 +64,27 @@ function daUltimaCopa(){
  const [time,lado,rival]=tem(F)?[F,'f','a']:tem(A)?[A,'a','f']:[];
  return time?[[lado,[time+' CAMPEÃ DO MUNDO!!! pode chorar, rival','eu nunca duvidei (duvidei sim). '+time+'!!!']],[rival,['título de '+time+' com essa chave fácil? aceito não','aproveitem, na próxima a gente busca']]]:[];}
 
-function atualizar(){
+function mostrar(posts){
+ let min=0; feed.textContent='';
+ posts.forEach(p=>{min+=1+sorte(14);
+  const [post,corpo]=tweet(p.lado,p.texto,min,[p.autor,p.arroba]), caixa=el('div','tw-respostas'), curtidas=sorte(900)+3, n=p.respostas.length;
+  caixa.hidden=true;
+  p.respostas.forEach((r,i)=>{const [item,c]=tweet(r.lado,r.texto,Math.max(1,Math.round(min*(n-i)/(n+1))),[r.autor,r.arroba]);
+   if(r.para)c.insertBefore(el('div','tw-cab','respondendo a @'+r.para),c.lastChild);caixa.append(item);});
+  const ver=el('button','tw-acao','💬 '+n);ver.type='button';ver.setAttribute('aria-label','Ver respostas');ver.onclick=()=>caixa.hidden=!caixa.hidden;
+  const barra=el('div','tw-barra');barra.append(ver,acao('🔁',curtidas/5|0,'Repostar'),acao('♥',curtidas,'Curtir'));
+  corpo.append(barra,caixa);feed.append(post);});
+ feed.scrollTop=0;}
+
+async function atualizar(forcar){
+ botao.disabled=true;botao.textContent='Gerando…';
+ if(!feed.children.length)feed.append(el('p','tw-post','Carregando a timeline…'));
+ const r=await pega('/api/torcida/'+(forcar?'novo':'feed'));
+ if(r?.posts?.length)mostrar(r.posts);else local();
+ placar.textContent='Fedo: '+F+'. Andrey: '+A+'.'+(r?.posts?'':' IA indisponível: mostrando posts guardados.');
+ botao.disabled=false;botao.textContent='Atualizar';}
+
+function local(){
  const ultimas=noticias.slice(0,6);
  const ia=lotes.filter(l=>l.times[0]===F&&l.times[1]===A&&ultimas.some(n=>n.id===l.noticiaId)).flatMap(l=>l.posts.map(p=>[p.lado,[p.texto],p.respostas]));
  const ativos=ia.length?ia:T.filter(t=>!t[3]||ultimas.some(n=>t[3].test(n.titulo))).concat(daUltimaCopa());
@@ -86,11 +106,11 @@ function atualizar(){
  feed.scrollTop=0;}
 
 const pega=u=>fetch(u).then(r=>r.ok?r.json():null).catch(()=>null);
-botao.type='button';botao.onclick=atualizar;
+botao.type='button';botao.onclick=()=>atualizar(true);
 Promise.all([window.__NOTICIAS__||pega('/api/noticias'),pega('/api/config'),pega('/api/estatisticas'),pega('/api/torcida')]).then(([n,c,e,l])=>{
  lotes=l||[];
  noticias=n||[];F=c?.timeFedo||F;A=c?.timeAndrey||A;
  const gols=nome=>e?.jogadores.find(j=>j.nome===nome)?.gols;
  gj=gols('Johnny Schorros')??gj;ge=gols('Esqueleto de Barras')??ge;
- placar.textContent='Fedo: '+F+'. Andrey: '+A+'.';atualizar();});
+ atualizar(false);});
 })();

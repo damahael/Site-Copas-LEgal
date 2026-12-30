@@ -350,7 +350,14 @@ async function rotaPublica(req, res, url) {
   }
   if (p === '/api/ranking') return json(res, 200, { selecoes: copas.comTotal(getRanking().selecoes) }), true;
   if (p === '/api/estatisticas') return json(res, 200, getStats()), true;
-  if (p === '/api/torcida' && metodo === 'GET') return json(res, 200, lerJSON(F_TORCIDA, [])), true;
+  if (p === '/api/torcida') return json(res, 200, lerJSON(F_TORCIDA, [])), true;
+  if ((p === '/api/torcida/feed' || p === '/api/torcida/novo')) {
+    const ler = (arq, padrao) => lerJSON(path.join(DATA, arq), padrao);
+    try {
+      return json(res, 200, await torcidaIA.gerarFeed(async () => [ler('noticias.json', []), getConfig(),
+        { ranking: ler('ranking.json', {}), stats: ler('estatisticas.json', {}) }], p.endsWith('novo'))), true;
+    } catch (e) { return json(res, e.status || 500, { erro: e.message }), true; }
+  }
   if (p === '/api/config') {
     const c = getConfig();
     return json(res, 200, { bandeira: c.bandeira, corPrincipal: c.corPrincipal, corSecundaria: c.corSecundaria, timeFedo: c.timeFedo, timeAndrey: c.timeAndrey }), true;

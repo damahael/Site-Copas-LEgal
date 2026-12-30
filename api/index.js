@@ -177,6 +177,7 @@ module.exports = async (req,res) => {
     if(p==='/api/ranking'&&method==='GET'){const d=await getRanking();return response(res,200,{selecoes:copas.comTotal(d.selecoes)});}
     if(p==='/api/estatisticas'&&method==='GET')return response(res,200,await getStats());
     if(p==='/api/torcida'&&method==='GET')return response(res,200,await readRepoJSON(TORCIDA_PATH,[]));
+    if((p==='/api/torcida/feed'||p==='/api/torcida/novo')&&method==='GET')return response(res,200,await torcidaIA.gerarFeed(async()=>[await getNews(),await getConfig(),{ranking:await getRanking(),stats:await getStats()}],p.endsWith('novo')));
     if(p==='/api/config'&&method==='GET'){const c=await getConfig();return response(res,200,{bandeira:c.bandeira,corPrincipal:c.corPrincipal,corSecundaria:c.corSecundaria,timeFedo:c.timeFedo,timeAndrey:c.timeAndrey});}
     if(!p.startsWith('/api/admin/'))return response(res,404,{erro:'Rota não encontrada.'});
     if(method!=='GET'&&method!=='HEAD')publicOriginCheck(req);
