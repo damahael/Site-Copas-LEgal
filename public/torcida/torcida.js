@@ -26,8 +26,8 @@ const T = [
  ['Fedo > Andrey e não aceito debate','Andrey > Fedo, os troféus falam','eu só quero ver o circo pegar fogo']]];
 
 const P = {
- f:['Schorralheira Oficial|schorralheira','Nonna do Fedo|nonna_scafaldi','Kleber 🇮🇹|klebinfedista','Viúva do Johnny|johnnyzete','Marquinhos do Bar|mqs_oficial'],
- a:['Esquelete 💀|esqueletizada','Camarada Jorge|djangovskyzou','Bruna Mindset|brumindset','Osso Duro FC|ossodurofc','Seu Ademir|ademir_1954'],
+ f:['Schorralheira Oficial|schorralheira','Dona Teresa|teresa_b','Kleber|klebin_','Jéssica M.|jessm_','Marquinhos do Bar|mqs_oficial'],
+ a:['Esquelete 💀|esqueletizada','Jorge Luiz|jorgelz','Bruna Alves|bru.alves','Osso Duro FC|ossodurofc','Seu Ademir|ademir_1954'],
  n:['Tático de Sofá|taticodesofa','Carol do VAR|carolnovar','Zé Pênalti|zepenalti','Barra Folha|barrafolha','perna de pau|pdp_oficial']};
 const cores=['#c0392b','#1d6fa5','#2e7d4f','#7b4ea3','#b36b00','#37474f'];
 const sorte=n=>Math.random()*n|0, um=l=>l[sorte(l.length)], mistura=l=>l.map(v=>[Math.random(),v]).sort((a,b)=>a[0]-b[0]).map(x=>x[1]);
@@ -44,12 +44,12 @@ function acao(icone,n,nome){const b=el('button','tw-acao',icone+' '+n);b.type='b
 // Perfis destacados voltam de vez em quando; os demais são montados na hora.
 const N='Ana Bruno Caio Duda Enzo Fernanda Gabi Heitor Igor Júlia Kauê Larissa Matheus Nina Otávio Paula Rafa Sofia Thiago Vitória Wesley Yasmin Cida Valdir Lurdes Nando Pri Tonho'.split(' ');
 const S='Souza Lima Rocha Nunes Prado Teixeira Moura Barros Viana Freitas Sales Pacheco'.split(' ');
-const APELIDO={f:['fedista','schorros','scafaldi'],a:['esquelete','mindset','django'],n:['fc','da_bola','_','10','eterno','resenha']};
+const FIM=['_','__','.ofc','10','7','98','2k','zin'];
 let usados=new Set();
 function perfil(lado){
- if(Math.random()<.15){const p=um(P[lado]);if(!usados.has(p)){usados.add(p);return p.split('|');}}
+ if(Math.random()<.06){const p=um(P[lado]);if(!usados.has(p)){usados.add(p);return p.split('|');}}
  const nome=um(N), sobre=um(S), base=(nome+um(['','_',sobre.slice(0,3),'.'+sobre])).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
- return [um([nome+' '+sobre,nome,nome+' '+um(['⚽','🔥','👀','🐐',''])]).trim(), base+um([APELIDO[lado][sorte(APELIDO[lado].length)],String(sorte(99)),''])];}
+ return [um([nome+' '+sobre,nome,nome+' '+um(['⚽','🔥','👀','🐐',''])]).trim(), base+um([um(FIM),String(sorte(99)),''])];}
 function tweet(lado,texto,minutos,autor){
  const [nome,user]=autor||perfil(lado), t=el('article','tw-post'), av=el('span','tw-av',nome[0]), corpo=el('div');
  av.style.background=um(cores);
