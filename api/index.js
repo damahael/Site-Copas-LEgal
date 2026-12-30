@@ -194,7 +194,7 @@ module.exports = async (req,res) => {
     if(method!=='GET'&&method!=='HEAD'&&!csrfOk(req,session))return response(res,403,{erro:'Token de segurança inválido. Recarregue a página.'});
     if(p==='/api/admin/logout'&&method==='POST'){clearSession(res,req);return response(res,200,{ok:true});}
     if(p==='/api/admin/torcida'&&method==='POST'){
-      const lote=await torcidaIA.gerarLote(await getNews(),await getConfig());
+      const lote=await torcidaIA.gerarLote(await getNews(),await getConfig(),{ranking:await getRanking(),stats:await getStats()});
       await writeRepoFile(TORCIDA_PATH,JSON.stringify(torcidaIA.juntar(await readRepoJSON(TORCIDA_PATH,[]),lote))+'\n',`Admin: posts da torcida (${new Date().toISOString()})`);
       return response(res,200,{total:lote.posts.length});
     }

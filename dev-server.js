@@ -476,7 +476,8 @@ async function rotaAdmin(req, res, url) {
 
   if (p === '/api/admin/torcida' && metodo === 'POST') {
     try {
-      const lote = await torcidaIA.gerarLote(lerJSON(path.join(DATA, 'noticias.json'), []), getConfig());
+      const lote = await torcidaIA.gerarLote(lerJSON(path.join(DATA, 'noticias.json'), []), getConfig(),
+        { ranking: lerJSON(path.join(DATA, 'ranking.json'), {}), stats: lerJSON(path.join(DATA, 'estatisticas.json'), {}) });
       gravarJSON(F_TORCIDA, torcidaIA.juntar(lerJSON(F_TORCIDA, []), lote));
       return json(res, 200, { total: lote.posts.length }), true;
     } catch (e) { return json(res, e.status || 500, { erro: e.message }), true; }

@@ -16,7 +16,7 @@ const T = [
  ['e na hora da copa sumiu contra a Espanha','o Esqueleto tem {ge}, só avisando','LENDA VIVA 🐐']],
 ['f',['o Mascarado dá um passe longo que o original só vê no replay','E. Camargo Masked: menos traição, mais assistência','quem foi pro outro lado que fique lá. a máscara caiu muito bem nesse time'],
  ['genérico kkkkk','o chapeleiro merece uma medalha','o original foi eleito melhor da copa, beijos']],
-['n',['Cláudio Goodbarras foi visto na arquibancada. pediram pra ele sair','já teve bola de ouro. hoje tem bola murcha','o Cláudio não tá em decadência, ele tá cavando','convocaram o Cláudio! pra segurar a garrafinha','saudade do Barra de San Marino. esse de agora é um DLC com defeito'],
+['n',['Cláudio Goodbarras foi visto na arquibancada. pediram pra ele sair','já teve bola de ouro. hoje tem bola murcha','o Cláudio não tá em decadência, ele tá cavando','convocaram o Cláudio! pra segurar a garrafinha','saudade do Barra de San Marino. esse de agora nem parece o mesmo'],
  ['respeitem a história 😔','kkkkkkkkk coitado','volta nunca','o homem não consegue nem banco']],
 ['f',['Fedo é o único que coloca o coração no jogo. o outro coloca planilha','o "técnico de várzea" ganhou uma e já tá se achando o Ferguson','anota: {F} vai amassar {A} no próximo encontro'],
  ['coração e a chuteira no tornozelo alheio né','Ferguson é pouco pro Andrey','recalque em 4K']],
@@ -26,7 +26,7 @@ const T = [
  ['Fedo > Andrey e não aceito debate','Andrey > Fedo, os troféus falam','eu só quero ver o circo pegar fogo']]];
 
 const P = {
- f:['Schorralheira Oficial|schorralheira','Nonna do Fedo|nonna_scafaldi','Kleber 🇮🇹|klebinfedista','Viúva do Johnny|johnnyzete','Marquinhos da Lan House|mqs_pes'],
+ f:['Schorralheira Oficial|schorralheira','Nonna do Fedo|nonna_scafaldi','Kleber 🇮🇹|klebinfedista','Viúva do Johnny|johnnyzete','Marquinhos do Bar|mqs_oficial'],
  a:['Esquelete 💀|esqueletizada','Camarada Jorge|djangovskyzou','Bruna Mindset|brumindset','Osso Duro FC|ossodurofc','Seu Ademir|ademir_1954'],
  n:['Tático de Sofá|taticodesofa','Carol do VAR|carolnovar','Zé Pênalti|zepenalti','Barra Folha|barrafolha','perna de pau|pdp_oficial']};
 const cores=['#c0392b','#1d6fa5','#2e7d4f','#7b4ea3','#b36b00','#37474f'];
@@ -41,8 +41,17 @@ topo.append(titulo,botao,placar); raiz.append(topo,feed); feed.setAttribute('ari
 
 function acao(icone,n,nome){const b=el('button','tw-acao',icone+' '+n);b.type='button';b.setAttribute('aria-label',nome);
  b.onclick=()=>{const on=b.classList.toggle('on');b.textContent=icone+' '+(n+on);};return b;}
+// Perfis destacados voltam de vez em quando; os demais são montados na hora.
+const N='Ana Bruno Caio Duda Enzo Fernanda Gabi Heitor Igor Júlia Kauê Larissa Matheus Nina Otávio Paula Rafa Sofia Thiago Vitória Wesley Yasmin Cida Valdir Lurdes Nando Pri Tonho'.split(' ');
+const S='Souza Lima Rocha Nunes Prado Teixeira Moura Barros Viana Freitas Sales Pacheco'.split(' ');
+const APELIDO={f:['fedista','schorros','scafaldi'],a:['esquelete','mindset','django'],n:['fc','da_bola','_','10','eterno','resenha']};
+let usados=new Set();
+function perfil(lado){
+ if(Math.random()<.15){const p=um(P[lado]);if(!usados.has(p)){usados.add(p);return p.split('|');}}
+ const nome=um(N), sobre=um(S), base=(nome+um(['','_',sobre.slice(0,3),'.'+sobre])).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
+ return [um([nome+' '+sobre,nome,nome+' '+um(['⚽','🔥','👀','🐐',''])]).trim(), base+um([APELIDO[lado][sorte(APELIDO[lado].length)],String(sorte(99)),''])];}
 function tweet(lado,texto,minutos){
- const [nome,user]=um(P[lado]).split('|'), t=el('article','tw-post'), av=el('span','tw-av',nome[0]), corpo=el('div');
+ const [nome,user]=perfil(lado), t=el('article','tw-post'), av=el('span','tw-av',nome[0]), corpo=el('div');
  av.style.background=um(cores);
  const cab=el('div','tw-cab');cab.append(el('b',null,nome),el('span',null,' @'+user+' · '+(minutos<60?minutos+' min':(minutos/60|0)+' h')));
  corpo.append(cab,el('p',null,texto));t.append(av,corpo);return [t,corpo];}
@@ -57,22 +66,22 @@ function daUltimaCopa(){
 
 function atualizar(){
  const ultimas=noticias.slice(0,6);
- const ia=lotes.filter(l=>l.times[0]===F&&l.times[1]===A&&ultimas.some(n=>n.id===l.noticiaId)).flatMap(l=>l.posts.map(p=>[p.lado,[p.texto],p.respostas.length?p.respostas:undefined]));
+ const ia=lotes.filter(l=>l.times[0]===F&&l.times[1]===A&&ultimas.some(n=>n.id===l.noticiaId)).flatMap(l=>l.posts.map(p=>[p.lado,[p.texto],p.respostas]));
  const ativos=ia.length?ia:T.filter(t=>!t[3]||ultimas.some(n=>t[3].test(n.titulo))).concat(daUltimaCopa());
- const validos=new Map();ativos.forEach(t=>t[1].forEach(s=>validos.set(s,t)));
+ const validos=new Map(), limpo=s=>!/\bPES\b|video ?game/i.test(s);ativos.forEach(t=>t[1].filter(limpo).forEach(s=>validos.set(s,t)));
  baralho=baralho.filter(s=>validos.has(s));
  if(baralho.length<10)baralho=baralho.concat(mistura([...validos.keys()].filter(s=>!baralho.includes(s))));
- let min=0; feed.textContent='';
+ let min=0; feed.textContent=''; usados=new Set();
  baralho.splice(0,10).forEach(s=>{
-  const [lado,,respostas=['kkkkkkk','discordo demais','falou tudo']]=validos.get(s); min+=1+sorte(14);
+  const [lado,,respostas=[]]=validos.get(s); min+=1+sorte(14);
   const [post,corpo]=tweet(lado,txt(s),min), curtidas=sorte(900)+3;
-  const rs=mistura(respostas).slice(0,1+sorte(3)), caixa=el('div','tw-respostas');caixa.hidden=true;
+  const rs=mistura(respostas).slice(0,1+sorte(3)).filter(Boolean), caixa=el('div','tw-respostas');caixa.hidden=true;
   rs.forEach(r=>caixa.append(tweet(um(['f','a','n'].filter(x=>x!==lado)),txt(r),Math.max(1,min-sorte(min)))[0]));
   const ver=el('button','tw-acao','💬 '+rs.length);ver.setAttribute('aria-label','Ver respostas');ver.onclick=()=>caixa.hidden=!caixa.hidden;
   const barra=el('div','tw-barra');barra.append(ver,acao('🔁',curtidas/5|0,'Repostar'),acao('♥',curtidas,'Curtir'));
   corpo.append(barra,caixa);feed.append(post);});
  const n=noticias[0];
- if(n){const [post,corpo]=tweet('n',um(['gente, vocês viram isso?','isso aqui vai render discussão','saiu no portal 👇']),2+sorte(20));
+ if(n&&Math.random()<.4){const [post,corpo]=tweet('n',um(['gente, vocês viram isso?','isso aqui vai render discussão','saiu no portal 👇']),2+sorte(20));
   const a=el('a','tw-noticia',n.titulo);a.href='/noticias/noticias.html?id='+n.id;corpo.append(a);feed.prepend(post);}
  feed.scrollTop=0;}
 
