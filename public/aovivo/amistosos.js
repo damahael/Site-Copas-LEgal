@@ -2,7 +2,7 @@
   const { placar, el } = window.AoVivo;
   const hist = document.getElementById('am-hist');
   const bloco = document.getElementById('aovivo-bloco');
-  const area = hist || el('div');
+  const area = hist || el('div', 'am-resumo');
   if (!hist && bloco) bloco.after(area);
 
   const hora = t => new Date(t).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit', timeZone: 'America/Sao_Paulo' });
