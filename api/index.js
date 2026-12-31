@@ -153,7 +153,10 @@ const ioTorcida = {
     if (!DO_ADMIN.includes(n)) { const v = await readRepoJSON(file, null, RAMO_DADOS); if (v !== null) return v; }
     return readRepoJSON(file, d);
   },
-  gravar: async (n,d) => { await garantirRamo(); return writeRepoFile(`${DATA_DIR}/${n}`, JSON.stringify(d)+'\n', `[dados] ${n}`, undefined, RAMO_DADOS); },
+  gravar: async (n,d) => {
+    // Arquivos do admin são lidos do ramo principal, então a gravação vai para lá também.
+    const admin = DO_ADMIN.includes(n); if (!admin) await garantirRamo();
+    return writeRepoFile(`${DATA_DIR}/${n}`, JSON.stringify(d)+'\n', `[dados] ${n}`, undefined, admin ? BRANCH : RAMO_DADOS); },
   noticias: () => getNews() };
 async function getNews() { return await seedJSON(NEWS_PATH,[]); }
 async function getRanking() { const d = await seedJSON(RANKING_PATH,{}); return { proximaConquista: Number(d.proximaConquista)||1, selecoes: Array.isArray(d.selecoes)?d.selecoes:[] }; }

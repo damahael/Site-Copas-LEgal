@@ -23,6 +23,45 @@
     return mover(iso, dow === 0 ? -6 : 1 - dow);
   };
 
+  // Escalações e notas: estáveis por partida e coerentes com os gols e o placar.
+  const DUPLAS = [[/fedo/i, ['Johnny Schorros', 'Everto Camargo Mascarado']], [/andrey/i, ['Esqueleto de Barras', 'Everto Camargo']]];
+  let elencos = {};
+  const abertas = new Set();
+  function escalar(j, lado) {
+    const time = j[lado], { elenco = [], site = [] } = elencos[time] || {};
+    const tecnico = j.tecnicos ? j.tecnicos[time] : lado === 'a' ? j.tecnico : '';
+    const craques = DUPLAS.find(([re]) => re.test(tecnico || ''))?.[1] || [];
+    const gols = (j.lances || []).filter(g => g.lado === lado).map(g => g.nome);
+    const frente = [...new Set([...craques, ...gols])];
+    const goleiro = elenco.find(n => !frente.includes(n)) || 'Camisa 1';
+    const resto = [...new Set([...elenco, ...site])].filter(n => n !== goleiro && !frente.includes(n));
+    for (let n = 2; resto.length + frente.length < 10; n++) if (!frente.includes(`Camisa ${n}`) && !resto.includes(`Camisa ${n}`)) resto.push(`Camisa ${n}`);
+    const nomes = [goleiro, ...resto.slice(0, Math.max(0, 10 - frente.length)), ...frente];
+    const i = lado === 'a' ? 0 : 1, saldo = Math.sign(j.placar[i] - j.placar[1 - i]), sofridos = j.placar[1 - i];
+    return nomes.map((nome, pos) => {
+      const marcou = gols.filter(g => g === nome).length;
+      const defesa = pos < 5 && !frente.includes(nome) ? (sofridos ? -.25 * sofridos : .6) : 0;
+      const nota = 5.6 + semente(`${j.id}|${lado}|${nome}`) % 17 / 10 + marcou + saldo * .4 + defesa;
+      return { nome, marcou, nota: Math.max(3, Math.min(10, nota)) };
+    });
+  }
+  function escalacoes(j) {
+    const comNotas = j.status === 'fim' || j.status === 'ao_vivo';
+    const c = el('div', 'esc');
+    for (const lado of ['a', 'b']) {
+      const col = el('section'), ul = el('ul');
+      col.append(el('h4', null, j[lado]));
+      for (const p of escalar(j, lado)) {
+        const li = el('li');
+        li.append(el('span', null, p.nome + (p.marcou ? ' ' + '⚽'.repeat(p.marcou) : '')));
+        if (comNotas) li.append(el('b', p.nota >= 7 ? 'boa' : p.nota < 5.5 ? 'ruim' : 'media', p.nota.toFixed(1).replace('.', ',')));
+        ul.append(li);
+      }
+      col.append(ul); c.append(col);
+    }
+    return c;
+  }
+
   function cartaoAmistoso(j) {
     const c = el('article', 'cal-jogo');
     const p = placar({ a: j.a, b: j.b, fim: j.status === 'fim', placar: j.placar, eventos: [{ min: String(j.min) }], competicao: 'Amistoso', fase: j.tecnico });
@@ -47,8 +86,15 @@
       for (const lado of ['a', 'b']) gols.append(el('div', null, j.gols.filter(g => g.lado === lado).map(g => `⚽ ${g.nome} ${g.min}'`).join('\n')));
       c.append(gols);
     }
+    const det = el('details', 'esc-det');
+    det.open = abertas.has(j.id);
+    det.ontoggle = () => det.open ? abertas.add(j.id) : abertas.delete(j.id);
+    det.append(el('summary', null, j.status === 'agendado' ? 'Ver escalações' : 'Ver escalações e notas'), escalacoes({ ...j, lances: j.gols }));
+    c.append(det);
     return c;
   }
+
+  const antigo = (j, times) => !!times?.[j.tecnico] && times[j.tecnico] !== j.a;
 
   // Calendário em grade; o detalhe abre ao clicar na partida.
   const janela = el('dialog', 'cal-janela');
@@ -80,12 +126,13 @@
   function preencher(j) {
     const x = el('button', 'cal-fechar', 'Fechar'); x.onclick = () => janela.close();
     janela.replaceChildren(x, el('p', 'cal-horario', `${data(j.dia)} · ${j.comp} · ${situacao(j)}`), montarPlacar(j));
-    if (j.status === 'agendado' || j.status === 'aguardando') return janela.append(el('p', null, 'A partida ainda não começou.'));
+    if (j.status === 'aguardando') return janela.append(el('p', null, 'Os times ainda não foram definidos.'));
+    if (j.status === 'agendado') return janela.append(el('p', null, 'A partida ainda não começou.'), el('h3', null, 'Escalações prováveis'), escalacoes(j));
     const gols = el('div', 'am-gols');
     for (const l of ['a', 'b']) gols.append(el('div', null, j.lances.filter(g => g.lado === l).map(g => `⚽ ${g.nome} ${g.min}'`).join('\n')));
     janela.append(gols);
     if (j.status === 'fim') janela.append(el('h3', null, 'Resumo'), el('p', null, enredo(j)));
-    janela.append(el('h3', null, 'Estatísticas'));
+    janela.append(el('h3', null, 'Escalações e notas'), escalacoes(j), el('h3', null, 'Estatísticas'));
     for (const [nome, v, un = ''] of estatisticas(j)) {
       const linha = el('div', 'cal-estat'), barra = el('i');
       barra.style.setProperty('--a', `${v[0] + v[1] ? v[0] / (v[0] + v[1]) * 100 : 50}%`);
@@ -109,13 +156,16 @@
   async function desenharCalendario() {
     const [a, t] = await Promise.all(['/api/amistosos', '/api/torneios'].map(u => fetch(u, { cache: 'no-store' }).then(r => r.json())));
     const seg = inicioSemana(hoje()), sex = mover(seg, 4);
-    const lista = (a.calendario || []).map(j => ({ ...j, comp: 'Amistoso', lances: j.gols }));
+    elencos = { ...a.elencos, ...t.elencos };
+    const lista = (a.calendario || []).map(j => ({ ...j, comp: 'Amistoso', lances: j.gols, antigo: antigo(j, a.times) }));
     for (const e of t.edicoes || []) {
       const destaques = new Set((e.destaques || []).map(x => x.time));
       for (const f of [...(e.grupos || []), ...(e.fases || [])]) (f.jogos || []).forEach((j, i) => {
         if (!destaques.has(j.a) && !destaques.has(j.b) && f.nome !== 'Final') return;
         const lances = j.eventos || [];
-        lista.push({ ...j, id: `${e.id}-${f.nome}-${i}`, dia: e.dia, inicio: j.h || Date.parse(`${e.dia}T12:00:00-03:00`), comp: `${e.nome} · ${f.nome}`, placar: j.p || [0, 0], lances });
+        const tecnicos = Object.fromEntries((e.destaques || []).map(x => [x.time, x.tecnico]));
+        const saiu = (e.destaques || []).some(x => (x.time === j.a || x.time === j.b) && a.times && a.times[x.tecnico] !== x.time);
+        lista.push({ ...j, tecnicos, antigo: saiu, id: `${e.id}-${f.nome}-${i}`, dia: e.dia, inicio: j.h || Date.parse(`${e.dia}T12:00:00-03:00`), comp: `${e.nome} · ${f.nome}`, placar: j.p || [0, 0], lances });
       });
     }
     lista.sort((x, y) => x.inicio - y.inicio);
@@ -127,8 +177,8 @@
     };
     area.replaceChildren();
     secao('Ao vivo', lista.filter(j => j.status === 'ao_vivo'));
-    secao('Esta semana', lista.filter(j => j.status !== 'ao_vivo' && j.dia >= seg && j.dia <= sex));
-    secao('Resultados anteriores', lista.filter(j => j.status === 'fim' && j.dia < seg).reverse().slice(0, 8));
+    secao('Esta semana', lista.filter(j => j.status !== 'ao_vivo' && !(j.antigo && j.status === 'fim') && j.dia >= seg && j.dia <= sex));
+    secao('Resultados anteriores', lista.filter(j => j.status === 'fim' && (j.dia < seg || j.antigo)).reverse().slice(0, 8));
     for (const e of t.edicoes || []) if (e.campeao && e.dia >= seg) area.append(el('p', 'cal-campeao', `🏆 ${e.nome}: campeã ${e.campeao}`));
   }
 
@@ -136,7 +186,9 @@
     let espera = 30000;
     if (!document.hidden) try {
       const d = await (await fetch('/api/amistosos', { cache: 'no-store' })).json();
-      const l = d.hoje || [];
+      elencos = d.elencos || {};
+      // Jogos já encerrados da seleção antiga ficam só no histórico do calendário.
+      const l = (d.hoje || []).filter(j => !(j.status === 'fim' && antigo(j, d.times)));
       area.replaceChildren(...l.map(cartaoAmistoso));
       if (!l.length) area.textContent = 'Não há amistosos programados para hoje.';
       if (l.length) {

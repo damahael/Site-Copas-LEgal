@@ -23,3 +23,11 @@
 .cal-fechar{float:right}
 .cal-estat{display:grid;grid-template-columns:48px 1fr 48px;text-align:center;gap:4px;margin:10px 0}
 .cal-estat i{grid-column:1/-1;height:5px;border-radius:3px;background:linear-gradient(90deg,#1a73e8 var(--a),#d93025 var(--a))}
+
+.esc{display:grid;grid-template-columns:1fr 1fr;gap:14px;text-align:left;font:13px/1.4 system-ui,sans-serif}
+.esc section{min-width:0}.esc h4{margin:8px 0 4px;font-size:14px}.esc ul{list-style:none;margin:0;padding:0}
+.esc li{display:flex;justify-content:space-between;align-items:center;gap:6px;padding:5px 0;border-bottom:1px solid #eceef0;overflow-wrap:anywhere}
+.esc li b{flex:none;min-width:34px;text-align:center;border-radius:4px;padding:1px 4px;color:#fff;font-variant-numeric:tabular-nums}
+.esc b.boa{background:#18753c}.esc b.media{background:#8a6100}.esc b.ruim{background:#b3261e}
+.esc-det summary{cursor:pointer;text-align:center;font:600 13px system-ui,sans-serif;color:#8a6d0b;padding:8px}
+@media(max-width:420px){.esc{gap:8px;font-size:12px}}
