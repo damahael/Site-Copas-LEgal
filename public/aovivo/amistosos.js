@@ -107,15 +107,16 @@
     area.append(el('div', 'cal-ciclo', `CICLO DA SELEÇÃO · ${data(segunda)} a ${data(sexta)}\nSegunda a sexta equivalem a quatro anos. Quarta é o centro dos torneios continentais; sábado e domingo ficam reservados à Copa do Mundo.`));
 
     const dias = [];
-    for (let i = 0; i < 5; i++) {
-      const dia = mover(segunda, i);
-      const jogos = amistosos.filter(j => j.dia === dia).map(cartaoAmistoso);
+    // Hoje e dias passados primeiro (do mais novo ao mais antigo); depois os próximos
+    const ordem = [0, 1, 2, 3, 4].map(i => mover(segunda, i));
+    for (const dia of [...ordem.filter(d => d <= hojeISO).reverse(), ...ordem.filter(d => d > hojeISO)]) {
+      const jogos = amistosos.filter(j => j.dia === dia).reverse().map(cartaoAmistoso);
       const torneiosDoDia = edicoes.filter(e => e.dia === dia);
       for (const e of torneiosDoDia) {
         const destaques = new Set((e.destaques || []).map(x => x.time));
         const partidas = [...(e.grupos || []), ...(e.fases || [])].flatMap(f => (f.jogos || []).map(j => ({ fase: f.nome, jogo: j })))
           .filter(x => destaques.has(x.jogo.a) || destaques.has(x.jogo.b) || x.fase === 'Final');
-        jogos.push(...partidas.map(x => cartaoTorneio(e.nome, e.dia, x.fase, x.jogo)));
+        jogos.push(...partidas.reverse().map(x => cartaoTorneio(e.nome, e.dia, x.fase, x.jogo)));
         if (e.campeao) jogos.push(el('p', 'cal-campeao', `🏆 ${e.nome}: campeã ${e.campeao}`));
       }
       dias.push(blocoDia(`${rotuloDia(dia)} · ${data(dia)}`, dia === hojeISO ? 'Hoje' : '', jogos, dia < hojeISO ? 'Sem partidas registradas neste dia.' : 'Os jogos deste dia ainda serão publicados no calendário.'));
@@ -123,7 +124,7 @@
     area.append(...dias);
     area.append(blocoDia('Copa do Mundo · fim de semana', `Sábado ${data(sabado)} e domingo ${data(domingo)}`, [], 'Janela reservada para a Copa do Mundo. Os amistosos da semana terminam na sexta-feira.'));
     const historico = (a.historico || []).filter(j => j.dia < segunda);
-    if (historico.length) area.append(blocoDia('Resultados anteriores', 'Últimos amistosos encerrados antes do ciclo atual.', historico.slice(0, 6).map(cartaoAmistoso), ''));
+    if (historico.length) area.append(blocoDia('Resultados anteriores', 'Últimos amistosos encerrados antes do ciclo atual.', [...historico].sort((x, y) => y.inicio - x.inicio).slice(0, 6).map(cartaoAmistoso), ''));
   }
 
   async function desenharResumo() {

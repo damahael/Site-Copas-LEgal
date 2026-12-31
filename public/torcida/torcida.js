@@ -27,15 +27,22 @@
   Object.entries(window.CONVERSAS || {}).forEach(([k, txt], n) => {
     base[k] = montar(k, txt.split('\n').map(l => { const [a, autor, ...r] = l.split('|'); return { resposta: a[0] === '>', arroba: a.replace('>', ''), autor, texto: r.join('|') }; }), Date.now() - (n * 4 + 2) * 60000);
   });
+  const assuntos = {};
   function doAssunto(item) {
     const k = norm(item.tema);
-    let proprios = base[k];
-    if (item.posts?.length) proprios = montar(k, item.posts.map(x => ({ arroba: String(x.arroba || 'torcedor').replace('@', ''), autor: String(x.autor || 'Torcedor'), texto: String(x.texto || '') })), agora() - 120000);
-    if (!proprios) proprios = base[k] = montar(k, [
-      { arroba: 'copasagora', autor: 'Copas Agora ✓', texto: `${item.tema}: ${item.resumo || 'assunto em alta agora.'}` },
-      { arroba: 'carolnovar', autor: 'Carol do VAR', texto: `todo mundo falando de ${item.tema} e eu só quero ver como isso termina` }], agora() - 60000);
+    if (!assuntos[k]) {
+      const curtos = Object.keys(base).filter(c => k.includes(c) || (k.length > 5 && c.includes(k)));
+      const daIA = item.posts?.length ? montar('ia' + k, item.posts.map(x => ({ arroba: String(x.arroba || 'torcedor').replace('@', ''), autor: String(x.autor || 'Torcedor'), texto: String(x.texto || '') })), agora() - 60000) : [];
+      const lista = [...daIA, ...curtos.flatMap(c => base[c])];
+      const faltam = Math.max(0, 12 - lista.length);
+      (window.gerarPosts?.(item) || []).slice(0, faltam).forEach((g, i) => {
+        const t = agora() - 180000 - i * 540000;
+        lista.push({ ...g, id: `g-${k}-${i}`, t, curtidas: hash(g.texto) % 900, respostas: g.respostas.map((r, n) => ({ ...r, id: `g-${k}-${i}-${n}`, para: g.arroba, t: t + (n + 1) * 60000, curtidas: hash(r.texto + i) % 90 })) });
+      });
+      assuntos[k] = lista;
+    }
     const extras = [...posts.values()].filter(p => p.t <= agora() && norm(p.texto).includes(k));
-    return [...extras, ...proprios].sort((a, b) => b.t - a.t);
+    return [...extras, ...assuntos[k]].sort((a, b) => b.t - a.t);
   }
 
   function avatar(p) {
