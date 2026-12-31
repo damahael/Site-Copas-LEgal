@@ -33,3 +33,5 @@
 .tw-abrir{position:fixed;right:20px;bottom:20px;z-index:1200;width:58px;height:58px;border:0;border-radius:50%;background:#1d9bf0;color:#fff;font-size:28px;box-shadow:0 6px 20px #0004;cursor:pointer}.tw-abrir[hidden],.tw-pops[hidden]{display:none}
 .tw-pops{position:fixed;right:16px;bottom:90px;z-index:1150;width:min(340px,calc(100vw - 32px))}
 .tw-pop{border-radius:16px;overflow:hidden;box-shadow:0 8px 30px #0003;cursor:pointer}.tw-pop .tw-barra{display:none}.tw-pop .tw-post{border:0}
+
+.tw-resp{padding-left:44px;border-left:2px solid #8886}

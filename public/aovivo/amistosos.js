@@ -50,81 +50,86 @@
     return c;
   }
 
-  function cartaoTorneio(nome, dia, fase, j) {
-    const c = el('article', 'cal-jogo cal-continental');
-    const horario = Number.isFinite(Number(j.h)) ? hora(j.h) : 'resultado histórico';
-    const h = el('div', 'cal-horario', `${data(dia)} · ${horario} · ${nome} · ${fase}`);
-    const score = Array.isArray(j.p) ? j.p : [0, 0];
-    const p = placar({
-      a: j.a, b: j.b, fim: j.status === 'fim', placar: score,
-      eventos: [{ min: String(j.min || 0) }], competicao: nome, fase
-    });
-    const meio = p.querySelector('.av-meio');
-    if (j.status === 'agendado') {
-      meio.children[0].textContent = 'AGENDADO';
-      meio.children[0].className = 'cal-agendado';
-      meio.children[1].textContent = horario;
-    } else if (j.status === 'ao_vivo') {
-      meio.children[0].textContent = `● AO VIVO · ${j.min || 0}'`;
-      meio.children[0].className = 'av-vivo';
-    } else if (j.status === 'aguardando') {
-      meio.children[0].textContent = 'AGUARDANDO';
-      meio.children[0].className = 'cal-agendado';
-      meio.children[1].textContent = '—';
-    } else {
-      meio.children[0].textContent = 'ENCERRADO';
-      meio.children[0].className = 'av-fim';
+  // Calendário em grade; o detalhe abre ao clicar na partida.
+  const janela = el('dialog', 'cal-janela');
+  let aberta = null;
+  janela.onclick = e => { if (e.target === janela) janela.close(); };
+  janela.onclose = () => { aberta = null; };
+  const semente = t => [...t].reduce((h, c) => Math.imul(h ^ c.charCodeAt(0), 16777619) >>> 0, 2166136261);
+  // Estatísticas simuladas, estáveis por partida e coerentes com o placar.
+  function estatisticas(j) {
+    const n = semente(j.id), f = Math.min(1, (j.min || 0) / 90), dif = j.placar[0] - j.placar[1];
+    const posse = Math.max(32, Math.min(68, 50 + (n % 17) - 8 + dif * 2));
+    const par = (base, k) => [0, 1].map(i => Math.round((base + ((n >>> (k + i * 3)) % 6)) * f));
+    const noGol = par(2, 2).map((v, i) => v + j.placar[i]);
+    return [['Posse de bola', [posse, 100 - posse], '%'], ['Finalizações', par(5, 4).map((v, i) => v + noGol[i])], ['No gol', noGol], ['Escanteios', par(2, 6)], ['Faltas', par(8, 8)], ['Cartões amarelos', par(0, 10).map(v => Math.min(4, v))]];
+  }
+  function enredo(j) {
+    const [x, y] = j.placar, venc = x > y ? j.a : y > x ? j.b : j.pen ? (j.pen[0] > j.pen[1] ? j.a : j.b) : null;
+    if (!j.lances.length && x + y) return `${venc ? venc + ' venceu' : 'Empate'}: ${x} a ${y}.`;
+    if (!j.lances.length) return `${j.a} e ${j.b} não saíram do zero${j.pen ? `, e ${venc} levou nos pênaltis` : ''}.`;
+    const p = [0, 0]; let virou = false, atras = null;
+    for (const g of j.lances) { p[g.lado === 'a' ? 0 : 1]++; const lider = p[0] > p[1] ? j.a : p[1] > p[0] ? j.b : null; if (lider) { if (atras && atras !== lider) virou = true; atras = lider; } }
+    const g = j.lances[0], u = j.lances[j.lances.length - 1];
+    let t = `${g.nome} abriu o placar aos ${g.min}' para ${g.lado === 'a' ? j.a : j.b}. `;
+    if (j.lances.length > 1) t += `O último gol foi de ${u.nome}, aos ${u.min}'. `;
+    return t + (!venc ? `Tudo igual no fim: ${x} a ${y}.` : j.pen ? `Empate no tempo normal e vitória de ${venc} nos pênaltis.` : `${venc} venceu${virou ? ' de virada' : ''} por ${Math.max(x, y)} a ${Math.min(x, y)}.`);
+  }
+  const situacao = j => j.status === 'ao_vivo' ? `Ao vivo ${j.min}'` : j.status === 'fim' ? 'Encerrado' : j.status === 'aguardando' ? 'A definir' : hora(j.inicio);
+  const montarPlacar = j => placar({ a: j.a, b: j.b, fim: j.status === 'fim', placar: j.placar, eventos: [{ min: String(j.min || 0) }], competicao: j.comp, fase: j.fase });
+  function preencher(j) {
+    const x = el('button', 'cal-fechar', 'Fechar'); x.onclick = () => janela.close();
+    janela.replaceChildren(x, el('p', 'cal-horario', `${data(j.dia)} · ${j.comp} · ${situacao(j)}`), montarPlacar(j));
+    if (j.status === 'agendado' || j.status === 'aguardando') return janela.append(el('p', null, 'A partida ainda não começou.'));
+    const gols = el('div', 'am-gols');
+    for (const l of ['a', 'b']) gols.append(el('div', null, j.lances.filter(g => g.lado === l).map(g => `⚽ ${g.nome} ${g.min}'`).join('\n')));
+    janela.append(gols);
+    if (j.status === 'fim') janela.append(el('h3', null, 'Resumo'), el('p', null, enredo(j)));
+    janela.append(el('h3', null, 'Estatísticas'));
+    for (const [nome, v, un = ''] of estatisticas(j)) {
+      const linha = el('div', 'cal-estat'), barra = el('i');
+      barra.style.setProperty('--a', `${v[0] + v[1] ? v[0] / (v[0] + v[1]) * 100 : 50}%`);
+      linha.append(el('b', null, v[0] + un), el('span', null, nome), el('b', null, v[1] + un), barra);
+      janela.append(linha);
     }
-    meio.children[2].textContent = j.pen ? `Pênaltis ${j.pen.join(' x ')}` : `${nome} · ${fase}`;
-    c.append(h, p);
-    if (j.gols?.length) c.append(el('small', 'cal-gols', '⚽ ' + j.gols.join(', ')));
+  }
+  function cartaoGrade(j) {
+    const c = el('button', `cal-card${j.status === 'ao_vivo' ? ' vivo' : ''}`);
+    const imgs = montarPlacar(j).querySelectorAll('img');
+    c.append(el('small', null, `${j.comp} · ${data(j.dia).slice(0, 5)}`), el('em', null, situacao(j)));
+    [j.a, j.b].forEach((time, i) => {
+      const l = el('span'); if (imgs[i]) l.append(imgs[i].cloneNode());
+      l.append(el('span', null, time), el('b', null, j.status === 'fim' || j.status === 'ao_vivo' ? String(j.placar[i]) : ''));
+      c.append(l);
+    });
+    c.onclick = () => { aberta = j.id; preencher(j); janela.showModal(); };
+    if (aberta === j.id) preencher(j);
     return c;
   }
-
-  function blocoDia(titulo, subtitulo, jogos, vazio) {
-    const s = el('section', 'cal-dia');
-    s.append(el('h2', null, titulo));
-    if (subtitulo) s.append(el('p', 'cal-sub', subtitulo));
-    if (jogos.length) s.append(...jogos);
-    else s.append(el('p', 'cal-vazio', vazio || 'Nenhuma partida nesta data.'));
-    return s;
-  }
-
   async function desenharCalendario() {
-    const [a, t] = await Promise.all([
-      fetch('/api/amistosos', { cache: 'no-store' }).then(r => r.json()),
-      fetch('/api/torneios', { cache: 'no-store' }).then(r => r.json())
-    ]);
-    const hojeISO = hoje();
-    const segunda = inicioSemana(hojeISO);
-    const sexta = mover(segunda, 4);
-    const sabado = mover(segunda, 5);
-    const domingo = mover(segunda, 6);
-    const amistosos = (a.calendario || []).filter(j => j.dia >= segunda && j.dia <= sexta).sort((x, y) => x.inicio - y.inicio);
-    const edicoes = (t.edicoes || []).filter(e => e.dia >= segunda && e.dia <= sexta).sort((x, y) => x.dia.localeCompare(y.dia));
-
-    area.replaceChildren();
-    area.append(el('div', 'cal-ciclo', `CICLO DA SELEÇÃO · ${data(segunda)} a ${data(sexta)}\nSegunda a sexta equivalem a quatro anos. Quarta é o centro dos torneios continentais; sábado e domingo ficam reservados à Copa do Mundo.`));
-
-    const dias = [];
-    // Hoje e dias passados primeiro (do mais novo ao mais antigo); depois os próximos
-    const ordem = [0, 1, 2, 3, 4].map(i => mover(segunda, i));
-    for (const dia of [...ordem.filter(d => d <= hojeISO).reverse(), ...ordem.filter(d => d > hojeISO)]) {
-      const jogos = amistosos.filter(j => j.dia === dia).reverse().map(cartaoAmistoso);
-      const torneiosDoDia = edicoes.filter(e => e.dia === dia);
-      for (const e of torneiosDoDia) {
-        const destaques = new Set((e.destaques || []).map(x => x.time));
-        const partidas = [...(e.grupos || []), ...(e.fases || [])].flatMap(f => (f.jogos || []).map(j => ({ fase: f.nome, jogo: j })))
-          .filter(x => destaques.has(x.jogo.a) || destaques.has(x.jogo.b) || x.fase === 'Final');
-        jogos.push(...partidas.reverse().map(x => cartaoTorneio(e.nome, e.dia, x.fase, x.jogo)));
-        if (e.campeao) jogos.push(el('p', 'cal-campeao', `🏆 ${e.nome}: campeã ${e.campeao}`));
-      }
-      dias.push(blocoDia(`${rotuloDia(dia)} · ${data(dia)}`, dia === hojeISO ? 'Hoje' : '', jogos, dia < hojeISO ? 'Sem partidas registradas neste dia.' : 'Os jogos deste dia ainda serão publicados no calendário.'));
+    const [a, t] = await Promise.all(['/api/amistosos', '/api/torneios'].map(u => fetch(u, { cache: 'no-store' }).then(r => r.json())));
+    const seg = inicioSemana(hoje()), sex = mover(seg, 4);
+    const lista = (a.calendario || []).map(j => ({ ...j, comp: 'Amistoso', lances: j.gols }));
+    for (const e of t.edicoes || []) {
+      const destaques = new Set((e.destaques || []).map(x => x.time));
+      for (const f of [...(e.grupos || []), ...(e.fases || [])]) (f.jogos || []).forEach((j, i) => {
+        if (!destaques.has(j.a) && !destaques.has(j.b) && f.nome !== 'Final') return;
+        const lances = j.eventos || [];
+        lista.push({ ...j, id: `${e.id}-${f.nome}-${i}`, dia: e.dia, inicio: j.h || Date.parse(`${e.dia}T12:00:00-03:00`), comp: `${e.nome} · ${f.nome}`, placar: j.p || [0, 0], lances });
+      });
     }
-    area.append(...dias);
-    area.append(blocoDia('Copa do Mundo · fim de semana', `Sábado ${data(sabado)} e domingo ${data(domingo)}`, [], 'Janela reservada para a Copa do Mundo. Os amistosos da semana terminam na sexta-feira.'));
-    const historico = (a.historico || []).filter(j => j.dia < segunda);
-    if (historico.length) area.append(blocoDia('Resultados anteriores', 'Últimos amistosos encerrados antes do ciclo atual.', [...historico].sort((x, y) => y.inicio - x.inicio).slice(0, 6).map(cartaoAmistoso), ''));
+    lista.sort((x, y) => x.inicio - y.inicio);
+    if (!janela.isConnected) document.body.append(janela);
+    const secao = (titulo, jogos) => {
+      if (!jogos.length) return;
+      const g = el('div', 'cal-grade'); g.append(...jogos.map(cartaoGrade));
+      area.append(el('h2', null, titulo), g);
+    };
+    area.replaceChildren();
+    secao('Ao vivo', lista.filter(j => j.status === 'ao_vivo'));
+    secao('Esta semana', lista.filter(j => j.status !== 'ao_vivo' && j.dia >= seg && j.dia <= sex));
+    secao('Resultados anteriores', lista.filter(j => j.status === 'fim' && j.dia < seg).reverse().slice(0, 8));
+    for (const e of t.edicoes || []) if (e.campeao && e.dia >= seg) area.append(el('p', 'cal-campeao', `🏆 ${e.nome}: campeã ${e.campeao}`));
   }
 
   async function desenharResumo() {

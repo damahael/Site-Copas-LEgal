@@ -126,8 +126,8 @@
     if (n === 'post') feed.replaceChildren(cartao(tela.p, true), ...respostasDe(tela.p).map(r => cartao(r, true)));
     else if (n === 'assunto') feed.replaceChildren(el('p', 'tw-resumo', tela.item.resumo || ''), ...doAssunto(tela.item).map(p => cartao(p)));
     else if (n === 'feed') {
-      const todos = [...posts.values(), ...Object.values(base).flat()].filter(p => p.t <= agora()).sort((a, b) => b.t - a.t).slice(0, 90);
-      feed.replaceChildren(...todos.map(p => cartao(p)));
+      const todos = [...posts.values(), ...(posts.size < 12 ? Object.values(base).flat() : [])].filter(p => p.t <= agora()).sort((a, b) => b.t - a.t).slice(0, 90);
+      feed.replaceChildren(...todos.flatMap(p => [cartao(p), ...respostasDe(p).slice(0, 2).map(r => { const x = cartao(r, true); x.classList.add('tw-resp'); x.onclick = () => abrirPost(p); return x; })]));
     } else {
       feed.replaceChildren(el('p', 'tw-resumo', 'Carregando assuntos…'));
       try {

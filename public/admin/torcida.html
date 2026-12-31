@@ -1,7 +1,8 @@
 <!DOCTYPE html><html lang="pt-BR"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>Admin · Torcida</title>
 <style>body{font:15px system-ui,sans-serif;max-width:760px;margin:0 auto;padding:16px}input,textarea,select,button{font:inherit;padding:8px;box-sizing:border-box}textarea,input{width:100%}button{cursor:pointer;margin:4px 4px 4px 0}fieldset{margin:10px 0;border:1px solid #999;border-radius:8px}#m{position:sticky;bottom:0;background:#222;color:#fff;padding:8px}</style></head><body>
 <a href="/admin/">← Voltar ao admin</a><h1>Torcida e personagens</h1>
-<label>Seleção do Fedo<input id="timeFedo"></label><label>Seleção do Andrey<input id="timeAndrey"></label>
+<fieldset><legend>Trocar o time de um treinador</legend><label>Treinador<select id="quem"><option value="f">Fedo Scafaldi</option><option value="a">Andrey Djangovsky</option></select></label><label>Novo time<input id="novoTime" placeholder="Ex.: Brasil"></label><button id="trocar">Trocar time</button></fieldset>
+<label>Time atual do Fedo<input id="timeFedo" readonly></label><label>Time atual do Andrey<input id="timeAndrey" readonly></label>
 <label>História que os comentários seguem<textarea id="historia" rows="10"></textarea></label>
 <label>Memória de enredo (a IA atualiza a cada notícia da temporada; corrija à vontade)<textarea id="enredo" rows="8"></textarea></label>
 <h2>Personagens</h2><div id="lista"></div><button id="novo">+ Personagem</button>
@@ -18,6 +19,7 @@ function mostrar(c){for(const k of ['timeFedo','timeAndrey','historia','enredo']
 const salvar=async()=>mostrar(await api('PUT','/api/admin/torcida',dados()));
 function ligar(id,fn){$(id).onclick=async()=>{const b=$(id);b.disabled=true;$('m').textContent='Aguarde…';try{$('m').textContent=await fn();}catch(e){$('m').textContent=e.message;}b.disabled=false;};}
 $('novo').onclick=()=>cartao();
+ligar('trocar',async()=>{const r=await api('POST','/api/admin/torcida',{acao:'treinador',tecnico:$('quem').value,time:$('novoTime').value});$('timeFedo').value=r.timeFedo;$('timeAndrey').value=r.timeAndrey;$('novoTime').value='';return 'Time trocado. O feed já está comentando.';});
 ligar('salvar',async()=>{await salvar();return 'Salvo!';});
 ligar('gerar',async()=>{await salvar();return (await api('POST','/api/admin/torcida',{})).total+' posts gerados!';});
 ligar('ia',async()=>{await salvar();const r=await api('POST','/api/admin/torcida',{acao:'personagens',pedido:$('pedido').value});r.personagens.forEach(cartao);return r.personagens.length+' criados. Revise e clique em Salvar.';});
