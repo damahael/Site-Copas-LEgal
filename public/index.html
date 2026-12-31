@@ -7,13 +7,15 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <link rel="stylesheet" href="style.css">
     <link rel="stylesheet" href="/tema.css">
-    <link rel="stylesheet" href="/torcida/torcida.css">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link
         href="https://fonts.googleapis.com/css2?family=Montserrat:ital,wght@0,100..900;1,100..900&family=Orbitron:wght@400..900&family=Roboto:ital,wght@0,100..900;1,100..900&display=swap"
         rel="stylesheet">
     <title>Site das Copas</title>
+<link rel="stylesheet" href="/extras/extras.css">
+<link rel="stylesheet" href="/extras/mais.css">
+    <link rel="stylesheet" href="/torcida/torcida.css">
 </head>
 
 <body>
@@ -29,10 +31,11 @@
 
         <div class="menu" id="menu">
             <a href="/Estatisticas/estatisticas.html">Estatísticas</a>
-            <a href="/Apostas/apostas.html">Apostas</a>
-            <a href="/noticias/portalnews.html">Notícias</a>
-            <a href="/Ranking/ranking.html">Ranking</a>
+            <a href="/extras/tecnicos.html">Técnicos</a>
+            <a href="/extras/trofeus.html">Troféus</a><a href="/extras/copas.html">Copas</a>
             <a href="#torcida">Torcida</a>
+            <a href="/noticias/portalnews.html">Notícias</a><a href="/temporada/temporada.html">Notícias da temporada</a><a href="/aovivo/historico.html">Calendário</a>
+            <a href="/Ranking/ranking.html">Ranking</a>
         </div>
     </nav>
 
@@ -81,6 +84,7 @@
             <!-- sss -->
         </div>
 
+        <div id="aovivo-bloco"></div>
         <div class="pagina">
         <div>
         <div class="caixa-news">
@@ -116,7 +120,7 @@
             </div>
 
             <div class="direita-main">
-                <img id="imagem-noticia" src="/images/Campeões da Macedônia do Norte.png" alt="">
+                <img id="imagem-noticia" src="/images/campeoes-macedonia.png" alt="">
             </div>
         </div>
 
@@ -147,6 +151,7 @@
 
 
         </div>
+        <aside id="lateral"></aside>
         <aside id="torcida" aria-label="Twitter das Copas"></aside>
         </div>
 
@@ -160,7 +165,13 @@
     </main>
     <script src="script.js"></script>
     <script src="/torcida/torcida.js"></script>
+    <script src="/aovivo/aovivo.js"></script>
+    <script src="/aovivo/amistosos.js"></script>
+    <script src="/comum/inicio.js"></script>
 
+<script src="/extras/extras.js"></script>
+<script src="/extras/mais.js"></script>
+<script src="/comum/menu.js"></script>
 </body>
 
 </html>

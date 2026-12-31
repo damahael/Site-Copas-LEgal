@@ -134,3 +134,7 @@ button:disabled { opacity: .6; cursor: default; }
     .jog-item > :nth-child(n+4) { grid-column: span 1; }
 }
 
+
+/* cara de PES 21 */
+body{background:#070b2e!important}.abas{background:#0d1450;padding:8px;border-radius:10px;border-bottom:4px solid #ffe400}
+.abas button,.abas a{color:#fff!important;border-radius:6px;text-decoration:none}.abas button.ativa{background:#ffe400!important;color:#070b2e!important}

@@ -61,9 +61,8 @@
                 <button data-aba="posts" class="ativa">Publicações</button>
                 <button data-aba="editor">Nova publicação</button>
                 <button data-aba="ranking">Ranking de Copas</button>
-                <button data-aba="estatisticas">Estatísticas</button>
+                <a href="/admin/aovivo.html" style="padding:10px;font-weight:bold">🔴 Ao vivo</a><a href="/admin/ia.html" style="padding:10px;font-weight:bold">🤖 Conversar com a IA</a><a href="/admin/torcida.html" style="padding:10px;font-weight:bold">Torcida</a><a href="/admin/extras.html#jogadores" style="padding:10px;font-weight:bold">Estatísticas</a><a href="/admin/extras.html#tecnicos" style="padding:10px;font-weight:bold">Técnicos</a><a href="/admin/extras.html#trofeus" style="padding:10px;font-weight:bold">Troféus</a><a href="/admin/extras.html#momentos" style="padding:10px;font-weight:bold">Momentos</a><a href="/admin/extras.html#ranking" style="padding:10px;font-weight:bold">Outros títulos</a><a href="/admin/extras.html#edicoes" style="padding:10px;font-weight:bold">Linha do tempo</a><a href="/admin/extras.html#confrontos" style="padding:10px;font-weight:bold">Confrontos</a><a href="/admin/extras.html#recordes" style="padding:10px;font-weight:bold">Recordes e backup</a>
                 <button data-aba="aparencia">Aparência</button>
-                <button data-aba="treinadores">Treinadores</button>
                 <button data-aba="conta">Conta</button>
             </nav>
             <span class="topo-direita">
@@ -251,18 +250,6 @@
                     <div class="acoes">
                         <button type="submit" class="primario">Salvar aparência</button>
                     </div>
-                </form>
-            </section>
-
-            <section id="aba-treinadores" hidden>
-                <h2>Treinadores</h2>
-                <form id="form-times" class="cartao estreito">
-                    <label>Seleção do Fedo Scafaldi <input name="timeFedo" required maxlength="60"></label>
-                    <label>Seleção do Andrey Djangovsky <input name="timeAndrey" required maxlength="60"></label>
-                    <p class="erro" data-erro></p>
-                    <p class="ok" data-ok></p>
-                    <button type="submit" class="primario">Salvar times</button>
-                    <button type="button" id="gerar-torcida">Gerar posts da última notícia</button>
                 </form>
             </section>
 

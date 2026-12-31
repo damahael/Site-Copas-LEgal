@@ -19,9 +19,8 @@ const USERNAME = process.env.ADMIN_USERNAME || '';
 const PASSWORD = process.env.ADMIN_PASSWORD || '';
 const SESSION_SECRET = process.env.ADMIN_SESSION_SECRET || '';
 const DATA_DIR = 'dados-publicados';
-const torcidaIA = require('../lib/torcida-ia');
-const TORCIDA_PATH = `${DATA_DIR}/torcida.json`;
 const CONFIG_PATH = `${DATA_DIR}/config.json`;
+const torcidaIA = require('../lib/torcida-ia');
 const NEWS_PATH = `${DATA_DIR}/noticias.json`;
 const ADMIN_PATH = `${DATA_DIR}/admin.enc.json`;
 const RANKING_PATH = `${DATA_DIR}/ranking.json`;
@@ -102,26 +101,26 @@ function decryptCredentials(record) {
 async function getCredentials() { const stored=await readRepoJSON(ADMIN_PATH,null); return decryptCredentials(stored); }
 function safeEqual(a,b) { const aa=Buffer.from(String(a)); const bb=Buffer.from(String(b)); return aa.length===bb.length && aa.length>0 && crypto.timingSafeEqual(aa,bb); }
 
-async function gh(pathname, options = {}) {
+async function gh(pathname, options = {}, branch = BRANCH) {
   if (!TOKEN) fail('Integração GitHub não configurada. Configure GITHUB_TOKEN no Vercel.', 503);
-  const url = `https://api.github.com/repos/${OWNER}/${REPO}/contents/${pathname.split('/').map(encodeURIComponent).join('/')}?ref=${encodeURIComponent(BRANCH)}`;
+  const url = `https://api.github.com/repos/${OWNER}/${REPO}/contents/${pathname.split('/').map(encodeURIComponent).join('/')}?ref=${encodeURIComponent(branch)}`;
   const r = await fetch(url, { ...options, headers: { Accept:'application/vnd.github+json', Authorization:`Bearer ${TOKEN}`, 'X-GitHub-Api-Version':'2022-11-28', ...(options.headers||{}) } });
   if (r.status === 404) return null;
   const data = await r.json().catch(()=>({}));
   if (!r.ok) { const e = new Error(data.message || `GitHub respondeu ${r.status}.`); e.status = r.status === 409 || r.status === 422 ? 409 : 502; throw e; }
   return data;
 }
-async function readRepoJSON(file, fallback) {
-  const item = await gh(file);
+async function readRepoJSON(file, fallback, branch = BRANCH) {
+  const item = await gh(file, {}, branch);
   if (!item) return fallback;
   try { return JSON.parse(Buffer.from(item.content.replace(/\n/g,''),'base64').toString('utf8')); }
   catch { fail(`O arquivo ${file} no GitHub contém JSON inválido.`, 500); }
 }
-async function writeRepoFile(file, content, message, expectedSha) {
+async function writeRepoFile(file, content, message, expectedSha, branch = BRANCH) {
   // O SHA evita sobrescrever silenciosamente uma edição concorrente.
   let old = expectedSha;
-  if (old === undefined) { const current = await gh(file); old = current && current.sha; }
-  const body = { message, content: Buffer.from(content).toString('base64'), branch: BRANCH };
+  if (old === undefined) { const current = await gh(file, {}, branch); old = current && current.sha; }
+  const body = { message, content: Buffer.from(content).toString('base64'), branch };
   if (old) body.sha = old;
   const url = `https://api.github.com/repos/${OWNER}/${REPO}/contents/${file.split('/').map(encodeURIComponent).join('/')}`;
   const r = await fetch(url,{method:'PUT',headers:{Accept:'application/vnd.github+json',Authorization:`Bearer ${TOKEN}`,'X-GitHub-Api-Version':'2022-11-28','Content-Type':'application/json'},body:JSON.stringify(body)});
@@ -134,6 +133,28 @@ async function seedJSON(file, fallback) {
   try{return JSON.parse(fs.readFileSync(path.join(SEED,file.split('/').pop()),'utf8'));}catch{return fallback;}
 }
 async function getConfig() { return { ...DEFAULT_CONFIG, ...(await seedJSON(CONFIG_PATH,{})) }; }
+// Dados automáticos vão para o ramo "dados", que a Vercel não publica (não gasta deploys).
+const RAMO_DADOS = 'dados';
+const DO_ADMIN = ['extras.json','estatisticas.json','ranking.json','noticias.json','config.json'];
+let ramoPronto = false;
+async function garantirRamo() {
+  if (ramoPronto) return;
+  const api = `https://api.github.com/repos/${OWNER}/${REPO}/git`, headers = { Accept:'application/vnd.github+json', Authorization:`Bearer ${TOKEN}`, 'X-GitHub-Api-Version':'2022-11-28' };
+  if (!(await fetch(`${api}/ref/heads/${RAMO_DADOS}`, { headers })).ok) {
+    const base = await (await fetch(`${api}/ref/heads/${encodeURIComponent(BRANCH)}`, { headers })).json();
+    const r = await fetch(`${api}/refs`, { method:'POST', headers, body: JSON.stringify({ ref:`refs/heads/${RAMO_DADOS}`, sha: base.object?.sha }) });
+    if (!r.ok && r.status !== 422) fail('Não foi possível criar o ramo de dados no GitHub.', 502);
+  }
+  ramoPronto = true;
+}
+const ioTorcida = {
+  ler: async (n,d) => {
+    const file = `${DATA_DIR}/${n}`;
+    if (!DO_ADMIN.includes(n)) { const v = await readRepoJSON(file, null, RAMO_DADOS); if (v !== null) return v; }
+    return readRepoJSON(file, d);
+  },
+  gravar: async (n,d) => { await garantirRamo(); return writeRepoFile(`${DATA_DIR}/${n}`, JSON.stringify(d)+'\n', `[dados] ${n}`, undefined, RAMO_DADOS); },
+  noticias: () => getNews() };
 async function getNews() { return await seedJSON(NEWS_PATH,[]); }
 async function getRanking() { const d = await seedJSON(RANKING_PATH,{}); return { proximaConquista: Number(d.proximaConquista)||1, selecoes: Array.isArray(d.selecoes)?d.selecoes:[] }; }
 async function getStats() { const d = await seedJSON(STATS_PATH,{}); return { jogadores: Array.isArray(d.jogadores)?d.jogadores:[] }; }
@@ -176,9 +197,9 @@ module.exports = async (req,res) => {
     if(publicNews&&method==='GET'){const n=(await getNews()).find(x=>x.id===Number(publicNews[1])&&x.publicado!==false);return response(res,n?200:404,n||{erro:'Notícia não encontrada.'});}
     if(p==='/api/ranking'&&method==='GET'){const d=await getRanking();return response(res,200,{selecoes:copas.comTotal(d.selecoes)});}
     if(p==='/api/estatisticas'&&method==='GET')return response(res,200,await getStats());
-    if(p==='/api/torcida'&&method==='GET')return response(res,200,await readRepoJSON(TORCIDA_PATH,[]));
-    if((p==='/api/torcida/feed'||p==='/api/torcida/novo')&&method==='GET')return response(res,200,await torcidaIA.gerarFeed(async()=>[await getNews(),await getConfig(),{ranking:await getRanking(),stats:await getStats()}],p.endsWith('novo')));
-    if(p==='/api/config'&&method==='GET'){const c=await getConfig();return response(res,200,{bandeira:c.bandeira,corPrincipal:c.corPrincipal,corSecundaria:c.corSecundaria,timeFedo:c.timeFedo,timeAndrey:c.timeAndrey});}
+    if((p==='/api/torneios'||p==='/api/trends'||p==='/api/amistosos'||p==='/api/aovivo'||p==='/api/temporada'||p==='/api/torcida'||p==='/api/torcida/feed'||p==='/api/torcida/novo')&&method==='GET')return response(res,200,await torcidaIA.rota(method,p,{},ioTorcida));
+    if(p==='/api/config'&&method==='GET'){const c=await getConfig();return response(res,200,{bandeira:c.bandeira,corPrincipal:c.corPrincipal,corSecundaria:c.corSecundaria});}
+    if(p==='/api/extras'&&method==='GET')return response(res,200,await seedJSON(`${DATA_DIR}/extras.json`,{}));
     if(!p.startsWith('/api/admin/'))return response(res,404,{erro:'Rota não encontrada.'});
     if(method!=='GET'&&method!=='HEAD')publicOriginCheck(req);
 
@@ -194,18 +215,13 @@ module.exports = async (req,res) => {
     const session=verify(req); if(!session)return response(res,401,{erro:'Sessão expirada. Entre novamente.'});
     if(method!=='GET'&&method!=='HEAD'&&!csrfOk(req,session))return response(res,403,{erro:'Token de segurança inválido. Recarregue a página.'});
     if(p==='/api/admin/logout'&&method==='POST'){clearSession(res,req);return response(res,200,{ok:true});}
-    if(p==='/api/admin/torcida'&&method==='POST'){
-      const lote=await torcidaIA.gerarLote(await getNews(),await getConfig(),{ranking:await getRanking(),stats:await getStats()});
-      await writeRepoFile(TORCIDA_PATH,JSON.stringify(torcidaIA.juntar(await readRepoJSON(TORCIDA_PATH,[]),lote))+'\n',`Admin: posts da torcida (${new Date().toISOString()})`);
-      return response(res,200,{total:lote.posts.length});
-    }
+    if(p==='/api/admin/torcida')return response(res,200,await torcidaIA.rota(method,p,['POST','PUT'].includes(method)?await parseBody(req):{},ioTorcida));
     if(p==='/api/admin/config'&&method==='GET')return response(res,200,await getConfig());
     if(p==='/api/admin/config'&&method==='PUT'){
       const b=await parseBody(req);const current=await getConfig();
       if(b.bandeira!==undefined){if(!validImage(b.bandeira))fail('Bandeira inválida.');current.bandeira=b.bandeira;}
       if(b.corPrincipal!==undefined){if(!COLOR.test(b.corPrincipal))fail('Cor principal inválida.');current.corPrincipal=b.corPrincipal.toLowerCase();}
       if(b.corSecundaria!==undefined){if(b.corSecundaria!==null&&!COLOR.test(b.corSecundaria))fail('Cor secundária inválida.');current.corSecundaria=b.corSecundaria?b.corSecundaria.toLowerCase():null;}
-      for(const k of ['timeFedo','timeAndrey'])if(text(b[k],60))current[k]=text(b[k],60);
       await writeRepoFile(CONFIG_PATH,JSON.stringify(current,null,2)+'\n',`Admin: atualizar aparência (${new Date().toISOString()})`);return response(res,200,current);
     }
     if(p==='/api/admin/noticias'&&method==='GET')return response(res,200,sortNews(await getNews()));
@@ -228,6 +244,7 @@ module.exports = async (req,res) => {
       const dados=copas.validarRanking(await parseBody(req),await getRanking());
       await writeRepoFile(RANKING_PATH,JSON.stringify(dados,null,2)+'\n',`Admin: atualizar ranking de campeões (${new Date().toISOString()})`);return response(res,200,{selecoes:copas.comTotal(dados.selecoes)});
     }
+    if(p==='/api/admin/extras'&&method==='PUT'){const d=require('../lib/extras').validar(await parseBody(req));await writeRepoFile(`${DATA_DIR}/extras.json`,JSON.stringify(d,null,2)+'\n','Admin: atualizar extras');return response(res,200,d);}
     if(p==='/api/admin/estatisticas'&&method==='GET')return response(res,200,await getStats());
     if(p==='/api/admin/estatisticas'&&method==='PUT'){
       const dados=copas.validarJogadores(await parseBody(req),await getStats());

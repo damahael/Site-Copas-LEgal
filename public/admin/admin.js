@@ -126,7 +126,7 @@ async function abrirPainel() {
 
 /* ───────────── abas ───────────── */
 function irParaAba(nome) {
-    for (const a of ['posts', 'editor', 'ranking', 'estatisticas', 'aparencia', 'treinadores', 'conta']) $('#aba-' + a).hidden = a !== nome;
+    for (const a of ['posts', 'editor', 'ranking', 'estatisticas', 'aparencia', 'conta']) $('#aba-' + a).hidden = a !== nome;
     $$('#abas button').forEach(b => b.classList.toggle('ativa', b.dataset.aba === nome));
     window.scrollTo(0, 0);
 }
@@ -262,7 +262,7 @@ aoEnviar(formPost, async f => {
     await carregarPosts();
     irParaAba('posts');
     avisar(corpo.publicado ? 'Publicação salva e no ar!' : 'Rascunho salvo.');
-    if (corpo.publicado) gerarTorcida();
+        if (corpo.publicado) api('POST', '/api/admin/torcida', {}).then(r => avisar(`${r.total} posts da torcida gerados!`)).catch(e => avisar('Torcida: ' + e.message));
 });
 
 /* ───────────── biblioteca de imagens ───────────── */
@@ -603,29 +603,3 @@ aoEnviar($('#form-senha'), async f => {
 });
 
 iniciar();
-
-/* ───────────── times dos treinadores ───────────── */
-const formTimes = $('#form-times');
-$('#abas [data-aba="treinadores"]').addEventListener('click', async () => {
-    const c = await api('GET', '/api/admin/config');
-    formTimes.timeFedo.value = c.timeFedo || 'Macedônia do Norte';
-    formTimes.timeAndrey.value = c.timeAndrey || 'Hungria';
-    setOk(formTimes, '');
-});
-aoEnviar(formTimes, async () => {
-    await api('PUT', '/api/admin/config', { timeFedo: formTimes.timeFedo.value, timeAndrey: formTimes.timeAndrey.value });
-    setOk(formTimes, 'Times salvos!');
-});
-
-async function gerarTorcida() {
-    try {
-        const r = await api('POST', '/api/admin/torcida', {});
-        avisar(`${r.total} posts da torcida gerados!`);
-    } catch (e) { avisar('Torcida: ' + e.message); }
-}
-$('#gerar-torcida').addEventListener('click', async ev => {
-    const b = ev.currentTarget;
-    b.disabled = true; avisar('Gerando posts...');
-    await gerarTorcida();
-    b.disabled = false;
-});

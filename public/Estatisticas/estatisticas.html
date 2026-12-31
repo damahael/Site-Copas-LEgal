@@ -1,20 +1,8 @@
-<!DOCTYPE html>
-<html lang="pt-BR">
-
-<head>
-    <meta charset="UTF-8">
-    <meta name="color-scheme" content="light">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link rel="stylesheet" href="estatisticas.css">
-    <link rel="stylesheet" href="/tema.css">
-    <title>Estatísticas</title>
+<!DOCTYPE html><html lang="pt-BR"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="/style.css"><link rel="stylesheet" href="/tema.css"><link rel="stylesheet" href="/extras/extras.css">
+<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@700&family=Roboto&display=swap" rel="stylesheet"><title>Jogadores</title><link rel="stylesheet" href="/extras/mais.css">
 </head>
-<!-- ff -->
-
-<body>
-    <nav>
+<body class="" data-pg="1"><nav>
         <div id="logo">
             <a href="/index.html">PES21</a>
         </div>
@@ -24,36 +12,10 @@
 
         <div class="menu" id="menu">
             <a href="/Estatisticas/estatisticas.html">Estatísticas</a>
-            <a href="/Apostas/apostas.html">Apostas</a>
-            <a href="/noticias/portalnews.html">Notícias</a>
+            <a href="/extras/tecnicos.html">Técnicos</a><a href="/extras/trofeus.html">Troféus</a><a href="/extras/copas.html">Copas</a>
+            <a href="/noticias/portalnews.html">Notícias</a><a href="/temporada/temporada.html">Notícias da temporada</a><a href="/aovivo/historico.html">Calendário</a>
             <a href="/Ranking/ranking.html">Ranking</a>
         </div>
-    </nav>
-
-    <main>
-        <div class="filtro">
-            <label for="ordenar">Classificar por:</label>
-            <select id="ordenar">
-                <option value="gols">Gols</option>
-                <option value="assistencias">Assistências</option>
-            </select>
-        </div>
-
-        <table>
-            <thead>
-                <tr>
-                    <th>#</th>
-                    <th>Jogador</th>
-                    <th>Seleção</th>
-                    <th>Gols</th>
-                    <th>Assistências</th>
-                </tr>
-            </thead>
-            <tbody id="tabela-artilharia"></tbody>
-        </table>
-    </main>
-
-    <script src="estatisticas.js"></script>
-</body>
-
-</html>
+    </nav><main><h1 class="titulo">Estatísticas</h1><div class="filtro"><label for="ordem">Classificar por </label><select id="ordem"><option value="gols">Gols</option><option value="assistencias">Assistências</option><option value="copas">Copas do Mundo</option></select></div><div class="rolagem"><table><thead><tr><th>#</th><th>Jogador</th><th>Seleção</th><th>Gols</th><th>Assist.</th><th>Copas</th></tr></thead><tbody id="craques"></tbody></table></div></main><script src="/extras/extras.js"></script>
+<script src="/extras/mais.js"></script><script src="/comum/menu.js"></script>
+</body></html>

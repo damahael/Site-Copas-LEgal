@@ -21,8 +21,6 @@ const DATA = process.env.DATA_DIR ? path.resolve(process.env.DATA_DIR) : path.jo
 const UPLOADS = path.join(DATA, 'uploads');
 const BACKUPS = path.join(DATA, 'backups');
 const F_NOTICIAS = path.join(DATA, 'noticias.json');
-const torcidaIA = require('./lib/torcida-ia');
-const F_TORCIDA = path.join(DATA, 'torcida.json');
 const F_CONFIG = path.join(DATA, 'config.json');
 const F_ADMIN = path.join(DATA, 'admin.json');
 const F_RANKING = path.join(DATA, 'ranking.json');
@@ -56,6 +54,8 @@ const EXT_IMAGEM = new Set(['.png', '.jpg', '.jpeg', '.gif', '.webp', '.svg']);
 function lerJSON(arquivo, padrao) {
   try { return JSON.parse(fs.readFileSync(arquivo, 'utf8')); } catch { return padrao; }
 }
+const torcidaIA = require('./lib/torcida-ia');
+const ioTorcida = { ler: (n, p) => lerJSON(path.join(DATA, n), p), gravar: (n, v) => gravarJSON(path.join(DATA, n), v), noticias: () => lerJSON(path.join(DATA, 'noticias.json'), []) };
 function gravarJSON(arquivo, dados) {
   const tmp = arquivo + '.tmp-' + process.pid;
   fs.writeFileSync(tmp, JSON.stringify(dados, null, 2), 'utf8');
@@ -337,6 +337,7 @@ function temaCSS() {
 
 async function rotaPublica(req, res, url) {
   const p = url.pathname;
+  const metodo = req.method === 'HEAD' ? 'GET' : req.method;
   if (p === '/tema.css') {
     const css = temaCSS();
     res.writeHead(200, { 'Content-Type': 'text/css; charset=utf-8', 'Cache-Control': 'no-cache' });
@@ -349,18 +350,12 @@ async function rotaPublica(req, res, url) {
     return n ? json(res, 200, n) : json(res, 404, { erro: 'Notícia não encontrada.' }), true;
   }
   if (p === '/api/ranking') return json(res, 200, { selecoes: copas.comTotal(getRanking().selecoes) }), true;
+  if ((p === '/api/torneios' || p === '/api/trends' || p === '/api/amistosos' || p === '/api/aovivo' || p === '/api/temporada' || p === '/api/torcida' || p === '/api/torcida/feed' || p === '/api/torcida/novo') && metodo === 'GET') return json(res, 200, await torcidaIA.rota(metodo, p, {}, ioTorcida)), true;
+  if (p === '/api/extras') return json(res, 200, lerJSON(path.join(DATA, 'extras.json'), {})), true;
   if (p === '/api/estatisticas') return json(res, 200, getStats()), true;
-  if (p === '/api/torcida') return json(res, 200, lerJSON(F_TORCIDA, [])), true;
-  if ((p === '/api/torcida/feed' || p === '/api/torcida/novo')) {
-    const ler = (arq, padrao) => lerJSON(path.join(DATA, arq), padrao);
-    try {
-      return json(res, 200, await torcidaIA.gerarFeed(async () => [ler('noticias.json', []), getConfig(),
-        { ranking: ler('ranking.json', {}), stats: ler('estatisticas.json', {}) }], p.endsWith('novo'))), true;
-    } catch (e) { return json(res, e.status || 500, { erro: e.message }), true; }
-  }
   if (p === '/api/config') {
     const c = getConfig();
-    return json(res, 200, { bandeira: c.bandeira, corPrincipal: c.corPrincipal, corSecundaria: c.corSecundaria, timeFedo: c.timeFedo, timeAndrey: c.timeAndrey }), true;
+    return json(res, 200, { bandeira: c.bandeira, corPrincipal: c.corPrincipal, corSecundaria: c.corSecundaria }), true;
   }
   return false;
 }
@@ -481,12 +476,10 @@ async function rotaAdmin(req, res, url) {
     return json(res, 201, { url: `/uploads/${nome}`, nome }), true;
   }
 
-  if (p === '/api/admin/torcida' && metodo === 'POST') {
+  if (p === '/api/admin/torcida') {
     try {
-      const lote = await torcidaIA.gerarLote(lerJSON(path.join(DATA, 'noticias.json'), []), getConfig(),
-        { ranking: lerJSON(path.join(DATA, 'ranking.json'), {}), stats: lerJSON(path.join(DATA, 'estatisticas.json'), {}) });
-      gravarJSON(F_TORCIDA, torcidaIA.juntar(lerJSON(F_TORCIDA, []), lote));
-      return json(res, 200, { total: lote.posts.length }), true;
+      const corpo = ['POST', 'PUT'].includes(metodo) ? JSON.parse((await lerCorpo(req)).toString() || '{}') : {};
+      return json(res, 200, await torcidaIA.rota(metodo, p, corpo, ioTorcida)), true;
     } catch (e) { return json(res, e.status || 500, { erro: e.message }), true; }
   }
   if (p === '/api/admin/config' && metodo === 'GET') return json(res, 200, getConfig()), true;
@@ -505,7 +498,6 @@ async function rotaAdmin(req, res, url) {
       if (b.corSecundaria !== null && !RE_COR.test(b.corSecundaria)) throw erro('Cor secundária inválida.');
       atual.corSecundaria = b.corSecundaria ? b.corSecundaria.toLowerCase() : null;
     }
-    for (const k of ['timeFedo', 'timeAndrey']) if (texto(b[k], 60)) atual[k] = texto(b[k], 60);
     gravarJSON(F_CONFIG, atual);
     return json(res, 200, atual), true;
   }
@@ -515,6 +507,11 @@ async function rotaAdmin(req, res, url) {
     const dados = copas.validarRanking(await lerJSONCorpo(req), getRanking());
     gravarJSON(F_RANKING, dados);
     return json(res, 200, { selecoes: copas.comTotal(dados.selecoes) }), true;
+  }
+  if (p === '/api/admin/extras' && metodo === 'PUT') {
+    const d = require('./lib/extras').validar(await lerJSONCorpo(req));
+    gravarJSON(path.join(DATA, 'extras.json'), d);
+    return json(res, 200, d), true;
   }
   if (p === '/api/admin/estatisticas' && metodo === 'GET') return json(res, 200, getStats()), true;
   if (p === '/api/admin/estatisticas' && metodo === 'PUT') {
