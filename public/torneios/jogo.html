@@ -1,21 +1,26 @@
 <!DOCTYPE html><html lang="pt-BR"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Copa em tempo real</title>
-<style>:root{color-scheme:light dark}body{font:16px system-ui,sans-serif;max-width:720px;margin:0 auto;padding:16px}.j,table{width:100%;border-bottom:1px solid #8886;padding:8px 0;border-collapse:collapse}td,th{text-align:right;padding:3px}td:first-child,th:first-child{text-align:left}small{display:block;opacity:.75}</style></head><body>
-<a href="/">← Início</a><h1>Copa em tempo real</h1><main id="m">Carregando…</main>
+<style>:root{color-scheme:light dark}body{font:16px system-ui,sans-serif;max-width:720px;margin:0 auto;padding:16px}.j,table{width:100%;border-bottom:1px solid #8886;padding:8px 0;border-collapse:collapse}td,th{text-align:right;padding:3px}td:first-child,th:first-child{text-align:left}small{display:block;opacity:.75}.vivo{color:#d33;font-weight:600}.info{opacity:.7;font-size:14px;margin:8px 0 16px}</style></head><body>
+<a href="/">← Início</a><h1>Copa em tempo real</h1>
+<main id="m">Carregando.</main>
 <script>
 const m=document.getElementById('m'),el=(t,x,c)=>{const e=document.createElement(t);if(x!=null)e.textContent=x;if(c)e.className=c;return e;};
 const tabela=(cab,linhas)=>{const t=el('table');[cab,...linhas].forEach((l,i)=>{const r=el('tr');l.forEach(v=>r.append(el(i?'td':'th',v)));t.append(r);});return t;};
-const jogo=j=>{const d=el('div',null,'j');d.append(el('b',`${j.casa} ${j.placar[0]} x ${j.placar[1]} ${j.fora}`),el('small',(j.fim?'Encerrado':`🔴 AO VIVO · ${j.min}'`)+(j.pen[0]+j.pen[1]?` · pênaltis ${j.pen.join(' x ')}`:'')));
+const jogo=j=>{const d=el('div',null,'j');d.append(el('b',`${j.casa} ${j.placar[0]} x ${j.placar[1]} ${j.fora}`));
+ const pen=(j.pen&&(j.pen[0]+j.pen[1]))?` · pênaltis ${j.pen.join(' x ')}`:'';
+ d.append(el('small',j.fim?'Encerrado':`AO VIVO · ${j.min}'`+pen,j.fim?'':'vivo'));
  j.gols.forEach(g=>d.append(el('small',`⚽ ${g.min}' ${g.nome||'Gol'} (${g.lado?j.fora:j.casa})`)));return d;};
 function classificacao(times,jogos){const s=Object.fromEntries(times.map(n=>[n,[0,0,0,0,0,0]]));
  jogos.filter(j=>times.includes(j.casa)&&times.includes(j.fora)).forEach(j=>[j.casa,j.fora].forEach((n,k)=>{const x=s[n],a=j.placar[k],b=j.placar[1-k];x[0]+=a>b?3:a==b?1:0;x[1]++;x[2]+=a>b;x[3]+=a==b;x[4]+=a<b;x[5]+=a-b;}));
  return Object.entries(s).sort((a,b)=>b[1][0]-a[1][0]||b[1][5]-a[1][5]).map(([n,v])=>[n,...v]);}
-async function buscar(){try{const d=await(await fetch('/api/fl27')).json();m.textContent='';
- const nomes=[...new Set([...d.jogos.map(j=>j.torneio),...Object.keys(d.grupos)])];
- if(!nomes.length)m.textContent='Nenhuma partida registrada ainda.';
- for(const n of nomes){const js=d.jogos.filter(j=>j.torneio===n);m.append(el('h2',n));
-  for(const [g,times] of Object.entries(d.grupos[n]||{}).sort())m.append(el('h3','Grupo '+g),tabela(['Seleção','P','J','V','E','D','SG'],classificacao(times,js)));
+let primeira=true;
+async function buscar(){try{const r=await fetch('/api/fl27',{cache:'no-store'});if(!r.ok)throw Error('HTTP '+r.status);const d=await r.json();
+ m.textContent='';primeira=false;m.append(el('div','Atualizado às '+new Date().toLocaleTimeString('pt-BR')+'. Atualiza sozinho a cada 5 segundos.','info'));
+ const nomes=[...new Set([...(d.jogos||[]).map(j=>j.torneio),...Object.keys(d.grupos||{})])];
+ if(!nomes.length){m.append(el('p','Nenhuma partida registrada ainda.'));return;}
+ for(const n of nomes){const js=(d.jogos||[]).filter(j=>j.torneio===n);m.append(el('h2',n));
+  for(const [g,times] of Object.entries((d.grupos&&d.grupos[n])||{}).sort())m.append(el('h3','Grupo '+g),tabela(['Seleção','P','J','V','E','D','SG'],classificacao(times,js)));
   const art={};js.forEach(j=>j.gols.forEach(g=>{if(g.nome)art[g.nome]=(art[g.nome]||0)+1;}));
   if(Object.keys(art).length&&n!=='Amistoso')m.append(el('h3','Artilharia'),tabela(['Jogador','Gols'],Object.entries(art).sort((a,b)=>b[1]-a[1]).slice(0,10)));
-  m.append(el('h3','Jogos'),...js.map(jogo));}}catch{m.textContent='Não foi possível carregar.';}}
-buscar();setInterval(buscar,10000);
+  m.append(el('h3','Jogos'),...js.map(jogo));}}catch(e){if(primeira)m.textContent='Não foi possível carregar as partidas ('+e.message+').';}}
+buscar();setInterval(buscar,5000);
 </script></body></html>

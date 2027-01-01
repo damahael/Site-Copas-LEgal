@@ -59,6 +59,15 @@ function validateNews(body, existing) {
   return { id: existing ? existing.id : undefined, titulo:title, tituloLista:text(body.tituloLista,250), data:dateLabel(dateISO), dataISO: dateISO, categoria:text(body.categoria,100), imagem:body.imagem, resumo:text(body.resumo,400), subtitulo:text(body.subtitulo,700), paragrafos:paragraphs, imagemInfo:imageInfo, legenda:imageInfo?text(body.legenda,400):'', destaque:!!body.destaque, publicado:body.publicado !== false };
 }
 function parseBody(req) {
+  // No Vercel o corpo já pode vir interpretado em req.body; no servidor local vem pelo stream.
+  try {
+    const pre = req.body;
+    if (pre !== undefined && pre !== null) {
+      if (Buffer.isBuffer(pre)) return Promise.resolve(JSON.parse(pre.toString('utf8') || '{}'));
+      if (typeof pre === 'string') return Promise.resolve(pre.trim() ? JSON.parse(pre) : {});
+      return Promise.resolve(pre);
+    }
+  } catch { return Promise.reject(Object.assign(new Error('JSON inválido.'), { status: 400 })); }
   return new Promise((resolve, reject) => {
     const chunks=[]; let size=0;
     req.on('data', c => { size += c.length; if (size > 4.2*1024*1024) { reject(Object.assign(new Error('A requisição é grande demais.'),{status:413})); req.destroy(); } else chunks.push(c); });
@@ -100,6 +109,18 @@ function decryptCredentials(record) {
 }
 async function getCredentials() { const stored=await readRepoJSON(ADMIN_PATH,null); return decryptCredentials(stored); }
 function safeEqual(a,b) { const aa=Buffer.from(String(a)); const bb=Buffer.from(String(b)); return aa.length===bb.length && aa.length>0 && crypto.timingSafeEqual(aa,bb); }
+// O nome da variável no Vercel diferencia maiúsculas de minúsculas: aceita MOD_TOKEN e mod_token.
+function modTokenConfigurado() {
+  const raw = process.env.MOD_TOKEN ?? process.env.mod_token ?? process.env.Mod_Token ?? '';
+  return String(raw).trim().replace(/^(['"])(.*)\1$/, '$2').trim();
+}
+function modTokenRecebido(req) {
+  let h = req.headers['x-mod-token'] ?? req.headers['X-Mod-Token'] ?? '';
+  if (Array.isArray(h)) h = h[0] || '';
+  const auth = String(req.headers.authorization || '');
+  const bearer = auth.match(/^Bearer\s+(.+)$/i);
+  return String(h || (bearer ? bearer[1] : '')).trim().replace(/^(['"])(.*)\1$/, '$2').trim();
+}
 
 async function gh(pathname, options = {}, branch = BRANCH) {
   if (!TOKEN) fail('Integração GitHub não configurada. Configure GITHUB_TOKEN no Vercel.', 503);
@@ -205,9 +226,15 @@ module.exports = async (req,res) => {
     if(p==='/api/config'&&method==='GET'){const c=await getConfig();return response(res,200,{bandeira:c.bandeira,corPrincipal:c.corPrincipal,corSecundaria:c.corSecundaria});}
     if(p==='/api/extras'&&method==='GET')return response(res,200,await seedJSON(`${DATA_DIR}/extras.json`,{}));
     if(p==='/api/fl27'&&method==='GET')return response(res,200,await ioTorcida.ler('fl27.json',jogoFL.vazio()));
-    if(p==='/api/mod'&&method==='POST'){
-      const k=process.env.MOD_TOKEN||'';
-      if(k.length<16||req.headers['x-mod-token']!==k)return response(res,401,{erro:'Token do mod inválido.'});
+    if((p==='/api/mod'||p==='/api/mod/status')&&(method==='GET'||method==='POST')){
+      // GET /api/mod (ou /api/mod/status) com o token no cabeçalho serve de teste de conexão para a ponte.
+      const k=modTokenConfigurado();
+      if(k.length<16)return response(res,503,{erro:'MOD_TOKEN não configurado no Vercel. Crie a variável MOD_TOKEN (16+ caracteres, sem espaços) e faça um novo deploy.'});
+      if(!safeEqual(modTokenRecebido(req),k))return response(res,401,{erro:'Token do mod inválido. O X-Mod-Token da ponte precisa ser igual ao MOD_TOKEN do Vercel.'});
+      if(method==='GET'||p==='/api/mod/status'){
+        const d=await ioTorcida.ler('fl27.json',jogoFL.vazio());
+        return response(res,200,{ok:true,configurado:true,jogos:(d.jogos||[]).length,grupos:Object.keys(d.grupos||{}).length});
+      }
       return response(res,200,await jogoFL.receber(ioTorcida,await parseBody(req)));
     }
     if(!p.startsWith('/api/admin/'))return response(res,404,{erro:'Rota não encontrada.'});

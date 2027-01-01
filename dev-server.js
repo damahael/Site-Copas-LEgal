@@ -240,6 +240,21 @@ async function lerJSONCorpo(req) {
   try { return JSON.parse(buf.toString('utf8') || '{}'); } catch { throw erro('JSON inválido.'); }
 }
 
+// Token do mod: aceita MOD_TOKEN ou mod_token (o Vercel diferencia maiúsculas) e ignora espaços/aspas acidentais.
+function modTokenConfigurado() {
+  const raw = process.env.MOD_TOKEN ?? process.env.mod_token ?? process.env.Mod_Token ?? '';
+  return String(raw).trim().replace(/^(['"])(.*)\1$/, '$2').trim();
+}
+function modTokenConfere(req, k) {
+  let h = req.headers['x-mod-token'] ?? req.headers['X-Mod-Token'] ?? '';
+  if (Array.isArray(h)) h = h[0] || '';
+  const auth = String(req.headers.authorization || '');
+  const bearer = auth.match(/^Bearer\s+(.+)$/i);
+  const recebido = String(h || (bearer ? bearer[1] : '')).trim().replace(/^(['"])(.*)\1$/, '$2').trim();
+  const a = Buffer.from(recebido), b = Buffer.from(k);
+  return a.length === b.length && a.length > 0 && crypto.timingSafeEqual(a, b);
+}
+
 // ───────────────────────── Arquivos estáticos ─────────────────────────
 function injetarScript(html, dados) {
   const s = JSON.stringify(dados).replace(/</g, '\\u003c').replace(/\u2028|\u2029/g, '');
@@ -554,9 +569,14 @@ const servidor = http.createServer(async (req, res) => {
       return;
     }
     if (p === '/api/fl27') return json(res, 200, await ioTorcida.ler('fl27.json', jogoFL.vazio()));
-    if (p === '/api/mod' && req.method === 'POST') {
-      const k = process.env.MOD_TOKEN || '';
-      if (k.length < 16 || req.headers['x-mod-token'] !== k) return json(res, 401, { erro: 'Token do mod inválido.' });
+    if ((p === '/api/mod' || p === '/api/mod/status') && (req.method === 'GET' || req.method === 'POST')) {
+      const k = modTokenConfigurado();
+      if (k.length < 16) return json(res, 503, { erro: 'MOD_TOKEN não configurado. Defina MOD_TOKEN (16+ caracteres) antes de iniciar o servidor.' });
+      if (!modTokenConfere(req, k)) return json(res, 401, { erro: 'Token do mod inválido. O X-Mod-Token da ponte precisa ser igual ao MOD_TOKEN.' });
+      if (req.method === 'GET' || p === '/api/mod/status') {
+        const d = await ioTorcida.ler('fl27.json', jogoFL.vazio());
+        return json(res, 200, { ok: true, configurado: true, jogos: (d.jogos || []).length, grupos: Object.keys(d.grupos || {}).length });
+      }
       return json(res, 200, await jogoFL.receber(ioTorcida, JSON.parse((await lerCorpo(req)).toString() || '{}')));
     }
     if (req.method !== 'GET' && req.method !== 'HEAD') return json(res, 405, { erro: 'Método não permitido.' });
