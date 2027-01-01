@@ -147,6 +147,7 @@ async function garantirRamo() {
   }
   ramoPronto = true;
 }
+const jogoFL = require('../lib/jogo');
 const ioTorcida = {
   ler: async (n,d) => {
     const file = `${DATA_DIR}/${n}`;
@@ -203,6 +204,12 @@ module.exports = async (req,res) => {
     if((p==='/api/torneios'||p==='/api/trends'||p==='/api/amistosos'||p==='/api/aovivo'||p==='/api/temporada'||p==='/api/torcida'||p==='/api/torcida/feed'||p==='/api/torcida/novo')&&method==='GET')return response(res,200,await torcidaIA.rota(method,p,{},ioTorcida));
     if(p==='/api/config'&&method==='GET'){const c=await getConfig();return response(res,200,{bandeira:c.bandeira,corPrincipal:c.corPrincipal,corSecundaria:c.corSecundaria});}
     if(p==='/api/extras'&&method==='GET')return response(res,200,await seedJSON(`${DATA_DIR}/extras.json`,{}));
+    if(p==='/api/fl27'&&method==='GET')return response(res,200,await ioTorcida.ler('fl27.json',jogoFL.vazio()));
+    if(p==='/api/mod'&&method==='POST'){
+      const k=process.env.MOD_TOKEN||'';
+      if(k.length<16||req.headers['x-mod-token']!==k)return response(res,401,{erro:'Token do mod inválido.'});
+      return response(res,200,await jogoFL.receber(ioTorcida,await parseBody(req)));
+    }
     if(!p.startsWith('/api/admin/'))return response(res,404,{erro:'Rota não encontrada.'});
     if(method!=='GET'&&method!=='HEAD')publicOriginCheck(req);
 

@@ -55,6 +55,7 @@ function lerJSON(arquivo, padrao) {
   try { return JSON.parse(fs.readFileSync(arquivo, 'utf8')); } catch { return padrao; }
 }
 const torcidaIA = require('./lib/torcida-ia');
+const jogoFL = require('./lib/jogo');
 const ioTorcida = { ler: (n, p) => lerJSON(path.join(DATA, n), p), gravar: (n, v) => gravarJSON(path.join(DATA, n), v), noticias: () => lerJSON(path.join(DATA, 'noticias.json'), []) };
 function gravarJSON(arquivo, dados) {
   const tmp = arquivo + '.tmp-' + process.pid;
@@ -551,6 +552,12 @@ const servidor = http.createServer(async (req, res) => {
       const tratou = await rotaAdmin(req, res, url);
       if (!tratou) json(res, 404, { erro: 'Rota não encontrada.' });
       return;
+    }
+    if (p === '/api/fl27') return json(res, 200, await ioTorcida.ler('fl27.json', jogoFL.vazio()));
+    if (p === '/api/mod' && req.method === 'POST') {
+      const k = process.env.MOD_TOKEN || '';
+      if (k.length < 16 || req.headers['x-mod-token'] !== k) return json(res, 401, { erro: 'Token do mod inválido.' });
+      return json(res, 200, await jogoFL.receber(ioTorcida, JSON.parse((await lerCorpo(req)).toString() || '{}')));
     }
     if (req.method !== 'GET' && req.method !== 'HEAD') return json(res, 405, { erro: 'Método não permitido.' });
     if (await rotaPublica(req, res, url)) return;
